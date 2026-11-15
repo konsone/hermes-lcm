@@ -4,6 +4,11 @@ This repo also publishes GitHub Releases. This file is the repo-root release sur
 
 ## v1.0.0-rc.5 - 2026-11-15
 
+- Require FastEmbed >=0.9.1,<0.10 on non-Android hosts: the released patch
+  supports Pillow <14 and resolves the plugin's stale Pillow <13 requirement
+  against Hermes' deliberate Pillow 13 security override. No embedding models,
+  database schema or compaction behavior are changed.
+
 - Fix upstream issue #705: register the bundled skill's SKILL.md file rather than
   its containing directory, matching Hermes' current register_skill contract.
 - Exercise a direct file read in the registration regression. Preserve existing

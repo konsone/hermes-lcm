@@ -69,6 +69,20 @@ def test_fastembed_dependency_keeps_native_hosts_and_excludes_android():
     assert not requirement.marker.evaluate({"sys_platform": "android"})
 
 
+def test_fastembed_floor_accepts_pillow13_compatible_patch_release():
+    from packaging.requirements import Requirement
+
+    document = tomllib.loads(
+        (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text()
+    )
+    req = next(Requirement(line) for line in document["project"]["dependencies"]
+               if Requirement(line).name == "fastembed")
+    assert "0.9.1" in req.specifier and "0.9.0" not in req.specifier
+    assert "0.10.0" not in req.specifier
+    assert req.marker.evaluate({"sys_platform": "linux"})
+    assert not req.marker.evaluate({"sys_platform": "android"})
+
+
 def _load_plugin_entrypoint_module(module_name: str):
     repo_root = Path(__file__).resolve().parent.parent
     spec = importlib.util.spec_from_file_location(

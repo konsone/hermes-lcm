@@ -26,7 +26,8 @@ dependencies = [
     "numpy>=1.26",
     "tiktoken>=0.7",
     "pyyaml>=6.0",
-    "fastembed>=0.3; sys_platform != 'android'",
+    # 0.9.1 lifts the Pillow cap to <14, compatible with Hermes's Pillow 13 security pin.
+    "fastembed>=0.9.1,<0.10; sys_platform != 'android'",
     "huggingface-hub>=0.24",
     "regex>=2024.4",
 ]

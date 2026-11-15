@@ -82,3 +82,17 @@ managed tooling and validate before restart. If restoring data, use the consiste
 pre-upgrade database snapshot and quarantine the failed database with its own
 WAL/SHM together; never combine different snapshot generations. Do not replace a
 newer database merely to roll back code without considering intervening messages.
+
+
+## Pillow 13 and managed dependency validation
+
+The maintained plugin requires FastEmbed >=0.9.1,<0.10 on non-Android hosts.
+That patch release explicitly supports Pillow 13; keep Hermes' security-pinned
+Pillow rather than downgrading it to satisfy older FastEmbed metadata.
+
+The current browser-harness 0.1.13 metadata still pins Pillow 12.3.0. Hermes
+intentionally overrides it to 13.0.0 in the root manifest and uv.lock for
+published security fixes. Use Hermes PM's lock-aware dependency validation:
+a raw uv pip check still reports that declared metadata mismatch. Do not alter
+installed dist-info or broadly ignore dependency errors. Any mismatch not
+explained by the exact recorded override remains a validation failure.
