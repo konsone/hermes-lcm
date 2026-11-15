@@ -2,6 +2,15 @@
 
 This repo also publishes GitHub Releases. This file is the repo-root release surface for operators who want the recent release arc without leaving the checkout.
 
+## v1.0.0-rc.5 - 2026-11-15
+
+- Fix upstream issue #705: register the bundled skill's SKILL.md file rather than
+  its containing directory, matching Hermes' current register_skill contract.
+- Exercise a direct file read in the registration regression. Preserve existing
+  database, compaction, recall policy and provider settings.
+- Upstream main remains a13e709; unmerged storage/concurrency proposals are not
+  treated as upstream releases or applied without their own validation.
+
 ## v1.0.0-rc.4 - 2026-10-29
 
 ### Upstream synchronization and managed installation

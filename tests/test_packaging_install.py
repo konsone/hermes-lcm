@@ -622,8 +622,10 @@ def test_plugin_entrypoint_registers_bundled_skill_and_request_scoped_recall_pol
     assert len(registered_skills) == 1
     name, path, description = registered_skills[0]
     assert name == "hermes-lcm"
-    assert path == Path(module.__file__).resolve().parent / "skills" / "hermes-lcm"
-    assert (path / "SKILL.md").is_file()
+    assert path == Path(module.__file__).resolve().parent / "skills" / "hermes-lcm" / "SKILL.md"
+    # Hermes reads the registered path directly; directories break skill_view on
+    # both Windows and POSIX. Exercise the same file operation as the host.
+    assert path.is_file() and "name: hermes-lcm" in path.read_text(encoding="utf-8")
     assert "recall" in description.lower()
     assert len(hooks["pre_llm_call"]) == 1
     assert len(middleware["llm_request"]) == 1

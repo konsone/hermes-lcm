@@ -230,7 +230,7 @@ Typical output:
 
 ```text
 Plugins (1):
-  ✓ hermes-lcm v1.0.0-rc.4 (15 tools)
+  ✓ hermes-lcm v1.0.0-rc.5 (15 tools)
 
 Provider Plugins:
   Context Engine: lcm

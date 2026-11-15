@@ -79,7 +79,7 @@ If you installed a symlink from a separate checkout:
 
 Restart Hermes after updating.
 
-## Upgrade to v1.0.0-rc.4
+## Upgrade to v1.0.0-rc.5
 
 This maintenance synchronizes upstream main through `a13e709`, retaining the
 fork's existing schema, storage and profile-scoped fixes. The Android fastembed
@@ -184,7 +184,7 @@ Typical output:
 
 ```text
 Plugins (1):
-  ✓ hermes-lcm v1.0.0-rc.4 (15 tools)
+  ✓ hermes-lcm v1.0.0-rc.5 (15 tools)
 
 Provider Plugins:
   Context Engine: lcm
