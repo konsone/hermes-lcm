@@ -45,6 +45,7 @@ class ResetStateMixin:
         self._last_compacted_store_id = 0
         self._ingest_cursor = 0
         self._ingest_cursor_needs_reconcile = False
+        self._session_end_evidence = None
         self._last_ingest_reconciliation = {"action": "none", "reason": "not run"}
         self._deferred_replay_alignment_mask = []
 

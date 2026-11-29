@@ -2,6 +2,13 @@
 
 This repo also publishes GitHub Releases. This file is the repo-root release surface for operators who want the recent release arc without leaving the checkout.
 
+## v1.0.0-rc.6 - 2026-11-29
+
+- 合并上游 `7b30862`（PR #715）：会话结束返回可验证的保存阶段和结果；区分原始行持久化、生命周期完成及其 SQLite 锁冲突，不再把未验证的保存称为成功。
+- 合并时保留维护分支的轮廓完整性、后台线程收尾、回放去重、摘要隐藏、逐行来源和上下文缺口保护。
+- 适配保存证明与隐藏摘要的组合；只有受支持的展示标记被允许，未知字段/标记仍不获得保存证明。
+- 更新并发测试的 ingest 回调签名，仍验证会话结束与清理操作串行，以及忙超时恢复。
+
 ## v1.0.0-rc.5 - 2026-11-15
 
 - Require FastEmbed >=0.9.1,<0.10 on non-Android hosts: the released patch

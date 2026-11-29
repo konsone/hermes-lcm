@@ -184,7 +184,7 @@ Typical output:
 
 ```text
 Plugins (1):
-  ✓ hermes-lcm v1.0.0-rc.5 (15 tools)
+  ✓ hermes-lcm v1.0.0-rc.6 (15 tools)
 
 Provider Plugins:
   Context Engine: lcm
@@ -1213,3 +1213,16 @@ Safety and reconciliation behavior:
 - [Benchmarking and stress checks](../benchmarks/README.md)
 - [Release validation](release-validation.md)
 - [Packaging and distribution posture](packaging.md)
+
+
+## v1.0.0-rc.6：会话结束保存结果
+
+本版同步上游 PR #715。运行时可检查 `SessionEndResult` 的 `ok`、
+`stage` 和 `reason`，区分绑定、原始消息落盘、生命周期完成和完整保存。
+旧 Hermes 可能忽略返回值，但 LCM 不会因一次写入的部分完成就宣称整次保存完成。
+原始数据和生命周期属于不同的提交，失败结果不代表前一阶段回滚。保留日志并在
+锁释放后沿现有幂等路径重试；不要为修复告警删除 lcm.db 或会话。
+
+维护分支仍使用自己的回放去重窗口；保存证明跟随真实对象和行 ID，不以内容相等
+取代来源。新版隐藏摘要保留展示属性；未知展示标记、外部复制或持久化来源变化
+仍判为未验证。

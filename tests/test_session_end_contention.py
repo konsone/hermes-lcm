@@ -48,10 +48,10 @@ def test_session_end_survives_transient_writer_lock(engine, monkeypatch, stage):
         thread.start()
         assert ready.wait(3) and not errors
 
-    def ingest(messages):
+    def ingest(messages, **kwargs):
         if stage == "ingest":
             start_contention()
-        result = original(messages)
+        result = original(messages, **kwargs)
         if stage == "finalize":
             start_contention()
         return result
@@ -92,7 +92,7 @@ def test_persistent_lock_is_bounded_and_later_finalization_is_idempotent(engine,
 
 
 def test_finalization_uses_bounded_500ms_and_restores_timeouts_on_error(engine, monkeypatch):
-    def fail_after_inspecting(messages):
+    def fail_after_inspecting(messages, **kwargs):
         assert engine._store._conn.execute("PRAGMA busy_timeout").fetchone()[0] == 500
         assert engine._lifecycle._conn.execute("PRAGMA busy_timeout").fetchone()[0] == 500
         raise ValueError("synthetic unrelated failure")
