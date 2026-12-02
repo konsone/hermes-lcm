@@ -2,6 +2,14 @@
 
 This repo also publishes GitHub Releases. This file is the repo-root release surface for operators who want the recent release arc without leaving the checkout.
 
+## v1.0.0-rc.7 - 2026-12-02
+
+- 保留短时间内相同文本的原生新消息：仅在已见证、持久化的前缀上放行新出现位置；游标重置/未知前缀仍走回放去重，证明读取失败时保留原守卫。
+
+- 合并上游 main 74fada6（#694、#716、#717、#718）：支持实时修改压缩 token 上限，修复原地压缩后的精确会话保存与脱敏保存证明。
+- 会话结束不再重存压缩前输入；压缩边界标记在采用新上下文时过期，并核对完整输入身份。
+- 保留维护分支的清理操作锁、回放去重、隐藏摘要、DAG 来源、延迟存储和后台线程收尾保护。
+
 ## v1.0.0-rc.6 - 2026-11-29
 
 - 合并上游 `7b30862`（PR #715）：会话结束返回可验证的保存阶段和结果；区分原始行持久化、生命周期完成及其 SQLite 锁冲突，不再把未验证的保存称为成功。

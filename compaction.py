@@ -19,6 +19,7 @@ import hashlib
 import logging
 import time
 from typing import Any, Dict, List, Optional
+import json
 
 from .dag import SummaryNode
 from .message_content import text_content_for_pattern_matching
@@ -48,6 +49,15 @@ def _update_cleanup_handoff_digest(digest: Any, value: str) -> None:
     for offset in range(0, len(value), 65_536):
         digest.update(value[offset : offset + 65_536].encode("utf-8", errors="surrogatepass"))
     digest.update(b";")
+
+
+def compress_boundary_fingerprint(messages: List[Dict[str, Any]]) -> Optional[str]:
+    """Digest of a whole message list, used to recognise compress()'s exact input."""
+    try:
+        payload = json.dumps(messages, sort_keys=True, default=str, ensure_ascii=False)
+    except Exception:  # pragma: no cover - defensive only
+        return None
+    return hashlib.sha256(payload.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 class CompactionMixin:
@@ -256,9 +266,14 @@ class CompactionMixin:
     def should_compress_preflight(self, messages):
         """Pre-flight check — also ingests messages into the store."""
         with self._sanitation_claim_lock:
-            return self._should_compress_preflight_locked(messages)
+            self._discard_session_end_handoff()
+            if not self._should_compress_preflight_locked(messages):
+                return False
+            self._arm_session_end_preflight(messages)
+            return True
 
     def _should_compress_preflight_locked(self, messages):
+        self._preflight_cleanup_only_due_to_boundary_cooldown = False
         self._maybe_reclassify_late_auxiliary_before_compaction_write()
         bypasses_lcm_context_management = self._bypasses_lcm_context_management()
         if not bypasses_lcm_context_management:
@@ -1082,7 +1097,8 @@ class CompactionMixin:
         # above the with-block has exited and the lock is released.
         count_before = self.compression_count
         try:
-            return self._compress_impl(
+            self._compress_boundary_marker = None
+            result = self._compress_impl(
                 messages,
                 current_tokens=current_tokens,
                 focus_topic=focus_topic,
@@ -1090,6 +1106,8 @@ class CompactionMixin:
                 claimed_sanitation=False,
                 claimed_sanitation_handoff=None,
             )
+            self._remember_compress_boundary(messages, result)
+            return result
         except BaseException:
             if not (
                 self._last_compression_status == "partial"
@@ -1098,6 +1116,37 @@ class CompactionMixin:
                 self._last_compression_status = "error"
                 self._last_compression_noop_reason = ""
             raise
+
+    def _remember_compress_boundary(
+        self,
+        messages: List[Dict[str, Any]],
+        result: List[Dict[str, Any]],
+    ) -> None:
+        """Record what compress() consumed so the host's boundary flush is a no-op.
+
+        Hermes closes an in-place compaction by calling
+        ``on_session_end(sid, <pre-compaction list>)`` and then
+        ``on_session_start(sid, boundary_reason="compression")``.  compress()
+        has already ingested the whole pre-compaction list and rebased the
+        cursor to the returned (shorter) list, so flushing the long list
+        against the short cursor re-stores its tail and leaves the cursor at
+        the long length, which then skips the next appended messages
+        (upstream #645).
+        """
+        self._compress_boundary_marker = None
+        if not messages or not self._session_id or self._bypasses_lcm_context_management():
+            return
+        fingerprint = compress_boundary_fingerprint(messages)
+        if fingerprint is None:
+            return
+        self._compress_boundary_marker = {
+            "session_id": self._session_id,
+            "conversation_id": self._conversation_id,
+            "input_len": len(messages),
+            "input_fingerprint": fingerprint,
+            "output_len": len(result) if isinstance(result, list) else -1,
+            "cursor_after": self._ingest_cursor,
+        }
 
     def _compress_impl(self, messages: List[Dict[str, Any]],
                        current_tokens: int = None,
@@ -1188,8 +1237,9 @@ class CompactionMixin:
             and not force_overflow
             and not force
         )
+        native_save = self._take_session_end_preflight(messages)
         working_messages = self._ingest_messages(messages)
-        save_evidence, save_leaf_inputs = self._session_end_leaf_inputs(messages, working_messages)
+        save_evidence, save_leaf_inputs = self._session_end_leaf_inputs(messages, working_messages, native_save)
         save_published: dict[int, SummaryNode] = {}
         ingest_cleanup_changed_active_context = working_messages != messages
         force_overflow = self._should_force_overflow_recovery(
@@ -2027,7 +2077,9 @@ class CompactionMixin:
         # compress() output is consumed directly by the main loop in some
         # edge cases (e.g. forced overflow recovery bypassing _assemble_context).
         compressed = self._sanitize_active_context_messages(compressed)
-        self._remember_session_end_compaction(save_evidence, compressed, save_published, save_assembly)
+        self._remember_session_end_compaction(
+            save_evidence, compressed, save_published, save_assembly, native_save, save_leaf_inputs,
+        )
         if threshold_full_sweep_active:
             total_passes = leaf_passes + condensation_passes
             duration_ms = (time.perf_counter() - _compress_started) * 1000.0

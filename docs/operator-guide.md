@@ -184,7 +184,7 @@ Typical output:
 
 ```text
 Plugins (1):
-  ✓ hermes-lcm v1.0.0-rc.6 (15 tools)
+  ✓ hermes-lcm v1.0.0-rc.7 (15 tools)
 
 Provider Plugins:
   Context Engine: lcm
@@ -1226,3 +1226,15 @@ Safety and reconciliation behavior:
 维护分支仍使用自己的回放去重窗口；保存证明跟随真实对象和行 ID，不以内容相等
 取代来源。新版隐藏摘要保留展示属性；未知展示标记、外部复制或持久化来源变化
 仍判为未验证。
+
+
+## v1.0.0-rc.7：原地压缩与实时 token 上限
+
+实时编辑 compression.threshold_tokens 时使用受支持的归一化接口；LCM 自身的
+context_threshold/fresh-tail 节奏不因此被重写。原地压缩结束保存只认实际已采用的上下文，
+不把压缩前输入再次写入，不凭文本相等取代同一会话和完整输入的身份。
+上游精确保存和脱敏证明与维护分支的清理锁、去重、隐藏摘要及安全关闭并存。
+
+### 2026-12-02 native repeated-send acceptance
+
+Rapid identical user sends are distinct occurrences when the engine witnessed a durable native history prefix. The replay guard remains active for cursor resets, copied or unknown prefixes, tools and missing proof. No host metadata field alone authorizes a save. Full and low-file-descriptor suites each passed 3,658 tests (6 host-dependent skips, 12 expected failures); the offline stress release gate passed. Preserve the existing context threshold and provider settings.

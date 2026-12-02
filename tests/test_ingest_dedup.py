@@ -532,3 +532,35 @@ def test_parallel_store_connections_serialize_replay_probe_and_insert(tmp_path):
         finally:
             first.close()
             second.close()
+
+
+def test_witnessed_native_suffix_preserves_rapid_identical_sends(tmp_path):
+    """Distinct native occurrences survive; a lost cursor still dedupes replay."""
+    engine = LCMEngine(
+        config=LCMConfig(database_path=str(tmp_path / "native-repeat.db")),
+        hermes_home=str(tmp_path),
+    )
+    engine.on_session_start(
+        "native-repeat", conversation_id="native-repeat-chat",
+        platform="synthetic", context_length=100_000,
+    )
+    now = time.time()
+    messages = [
+        {"role": "user", "content": "same request", "timestamp": now},
+        {"role": "assistant", "content": "first reply", "timestamp": now + 1},
+    ]
+    try:
+        engine._ingest_messages(messages)
+        assert engine._session_end_evidence is not None
+        messages.append({"role": "user", "content": "same request", "timestamp": now + 2})
+        engine._ingest_messages(messages)
+        assert engine._store.get_session_count("native-repeat") == 3
+        assert engine._store._deduped_replay_count == 0
+
+        engine._ingest_cursor = 0
+        engine._ingest_cursor_needs_reconcile = False
+        engine._ingest_messages(messages)
+        assert engine._store.get_session_count("native-repeat") == 3
+        assert engine._store._deduped_replay_count == 3
+    finally:
+        engine.shutdown()
