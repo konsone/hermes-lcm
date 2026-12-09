@@ -4,6 +4,10 @@ This repo also publishes GitHub Releases. This file is the repo-root release sur
 
 ## v1.0.0-rc.7 - 2026-12-02
 
+- 合并上游 main `6d5b946`（PR #707、#720、#722、#723、#724 及日志脱敏提交）：
+  - 关闭 adaptive retrieval / assertions 时从两条工具暴露路径同步隐藏 `lcm_retrieve` / `lcm_query_state`。
+  - 冷启动首轮跟进与二次 reopen 会话结束保存收据保持已验证前缀，并保留维护分支的回放对齐与重复原生消息守卫。
+  - `ignore_message_patterns` 丢弃消息的日志不再输出原始消息摘录；合并基准测试手册并清理历史评审归档。
 - 保留短时间内相同文本的原生新消息：仅在已见证、持久化的前缀上放行新出现位置；游标重置/未知前缀仍走回放去重，证明读取失败时保留原守卫。
 
 - 合并上游 main 74fada6（#694、#716、#717、#718）：支持实时修改压缩 token 上限，修复原地压缩后的精确会话保存与脱敏保存证明。
