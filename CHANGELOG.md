@@ -2,6 +2,54 @@
 
 This repo also publishes GitHub Releases. This file is the repo-root release surface for operators who want the recent release arc without leaving the checkout.
 
+## v1.0.0-rc.7 - 2026-12-02
+
+- 合并上游 main `6d5b946`（PR #707、#720、#722、#723、#724 及日志脱敏提交）：
+  - 关闭 adaptive retrieval / assertions 时从两条工具暴露路径同步隐藏 `lcm_retrieve` / `lcm_query_state`。
+  - 冷启动首轮跟进与二次 reopen 会话结束保存收据保持已验证前缀，并保留维护分支的回放对齐与重复原生消息守卫。
+  - `ignore_message_patterns` 丢弃消息的日志不再输出原始消息摘录；合并基准测试手册并清理历史评审归档。
+- 保留短时间内相同文本的原生新消息：仅在已见证、持久化的前缀上放行新出现位置；游标重置/未知前缀仍走回放去重，证明读取失败时保留原守卫。
+
+- 合并上游 main 74fada6（#694、#716、#717、#718）：支持实时修改压缩 token 上限，修复原地压缩后的精确会话保存与脱敏保存证明。
+- 会话结束不再重存压缩前输入；压缩边界标记在采用新上下文时过期，并核对完整输入身份。
+- 保留维护分支的清理操作锁、回放去重、隐藏摘要、DAG 来源、延迟存储和后台线程收尾保护。
+
+## v1.0.0-rc.6 - 2026-11-29
+
+- 合并上游 `7b30862`（PR #715）：会话结束返回可验证的保存阶段和结果；区分原始行持久化、生命周期完成及其 SQLite 锁冲突，不再把未验证的保存称为成功。
+- 合并时保留维护分支的轮廓完整性、后台线程收尾、回放去重、摘要隐藏、逐行来源和上下文缺口保护。
+- 适配保存证明与隐藏摘要的组合；只有受支持的展示标记被允许，未知字段/标记仍不获得保存证明。
+- 更新并发测试的 ingest 回调签名，仍验证会话结束与清理操作串行，以及忙超时恢复。
+
+## v1.0.0-rc.5 - 2026-11-15
+
+- Require FastEmbed >=0.9.1,<0.10 on non-Android hosts: the released patch
+  supports Pillow <14 and resolves the plugin's stale Pillow <13 requirement
+  against Hermes' deliberate Pillow 13 security override. No embedding models,
+  database schema or compaction behavior are changed.
+
+- Fix upstream issue #705: register the bundled skill's SKILL.md file rather than
+  its containing directory, matching Hermes' current register_skill contract.
+- Exercise a direct file read in the registration regression. Preserve existing
+  database, compaction, recall policy and provider settings.
+- Upstream main remains a13e709; unmerged storage/concurrency proposals are not
+  treated as upstream releases or applied without their own validation.
+
+## v1.0.0-rc.4 - 2026-10-29
+
+### Upstream synchronization and managed installation
+
+- Merge upstream main `a13e709` (PRs #632, #623 and #624). The fork already had the
+  corresponding virtual-project metadata, scanner-safe fixture and flat tool schema;
+  retain those implementations plus all fork-only storage and scoped-runtime fixes.
+- Move the reviewed Android-only fastembed dependency marker into the maintained
+  source, preventing universal Hermes PM resolution from requesting unsupported
+  Android ONNX wheels. Linux, macOS and Windows keep the embedding dependency.
+- Add a dependency-marker regression and document the current official plugin
+  update/CAUTION confirmation path without reviving private updater overlays.
+- Preserve database layout, compaction thresholds, provider selection and existing
+  conversations. This maintenance does not enable experimental async compaction.
+
 ## v1.0.0-rc.3 - 2026-10-11
 
 ### Reasoning accounting and profile-scoped configuration

@@ -330,9 +330,16 @@ class LifecycleStateStore:
         conversation_id: str | None,
         session_id: str,
         frontier_store_id: int = 0,
+        *,
+        require_bound_session: bool = False,
     ) -> LifecycleState | None:
         state = self.get_by_conversation(conversation_id)
         if state is None:
+            return None
+        if require_bound_session and not (
+            state.current_session_id == session_id
+            or (state.current_session_id is None and state.last_finalized_session_id == session_id)
+        ):
             return None
         # A late end hook from an older agent must not replace a newer
         # conversation's carry source, especially after an explicit /new.
@@ -367,7 +374,11 @@ class LifecycleStateStore:
             normalized_frontier,
             state.last_finalized_frontier_store_id,
         )
-        self._conn.execute(
+        # This object's lock does not cover other SQLite connections. Never
+        # acknowledge a row that was rebound between the read and the write.
+        conn = self._conn
+        assert conn is not None
+        updated = conn.execute(
             """
             UPDATE lcm_lifecycle_state
             SET current_session_id = ?,
@@ -380,6 +391,7 @@ class LifecycleStateStore:
                 updated_at = ?
             WHERE conversation_id = ?
               AND (current_session_id = ? OR last_finalized_session_id = ?)
+              AND (NOT ? OR (current_session_id IS ? AND updated_at = ?))
             """,
             (
                 current_session_id,
@@ -391,9 +403,14 @@ class LifecycleStateStore:
                 state.conversation_id,
                 session_id,
                 session_id,
+                require_bound_session,
+                state.current_session_id,
+                state.updated_at,
             ),
         )
-        self._conn.commit()
+        conn.commit()
+        if require_bound_session and updated.rowcount != 1:
+            return None
         return self.get_by_conversation(state.conversation_id)
 
     def _session_has_lcm_data(self, session_id: str) -> bool:

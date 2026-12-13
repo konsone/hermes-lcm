@@ -48,6 +48,15 @@ _PROC_SELF_FD = "/proc/self/fd"
 _CHMOD_THROUGH_PATH_DESCRIPTOR = bool(_O_PATH) and os.path.isdir(_PROC_SELF_FD)
 
 
+def _lock_safe_chmod_available() -> bool:
+    """Respect both the host capability and an explicitly disabled safe route."""
+    return (
+        _CHMOD_THROUGH_PATH_DESCRIPTOR
+        and bool(getattr(os, "O_PATH", 0))
+        and os.path.isdir(_PROC_SELF_FD)
+    )
+
+
 def _sqlite_artifact_error(path: Path, reason: str) -> OSError:
     return OSError(errno.EPERM, f"refusing SQLite artifact {path.name!r}: {reason}", str(path))
 
@@ -111,17 +120,19 @@ def _chmod_sqlite_artifact_at(
             # process's SQLite locks on the file for no benefit.
             return True
 
-        if not _CHMOD_THROUGH_PATH_DESCRIPTOR:
+        if not _lock_safe_chmod_available():
             # A regular open/fchmod/close of a live SQLite inode drops *all*
             # same-process POSIX locks. A path-only chmod cannot pin identity
             # across a directory-entry swap. Preserve both invariants: leave
             # the existing file untouched and require offline chmod instead.
             raise _sqlite_artifact_error(
-                path, "unsafe to tighten permissions while SQLite may hold locks; "
-                "stop all connections and chmod the artifact to 0600 offline",
+                path,
+                f"permissions are {stat.S_IMODE(expected.st_mode):04o}; cannot tighten "
+                "without dropping SQLite locks on this platform; "
+                f"stop all connections and chmod 600 {path} manually (offline)",
             )
 
-    if expected is None and _CHMOD_THROUGH_PATH_DESCRIPTOR:
+    if expected is None and _lock_safe_chmod_available():
         # A data descriptor closed after creation could release locks acquired
         # by a concurrent SQLite opener. mknod creates the regular file without
         # such a descriptor; the path check validates the winning inode.
@@ -135,7 +146,7 @@ def _chmod_sqlite_artifact_at(
             raise _sqlite_artifact_error(path, "directory entry disappeared while creating")
         return True
 
-    use_path_descriptor = expected is not None and _CHMOD_THROUGH_PATH_DESCRIPTOR
+    use_path_descriptor = expected is not None and _lock_safe_chmod_available()
     if use_path_descriptor:
         flags = _O_PATH | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
     else:

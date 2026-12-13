@@ -15,11 +15,9 @@ import types
 EXPECTED_LCM_TOOLS = {
     "lcm_grep",
     "lcm_recall",
-    "lcm_query_state",
     "lcm_compute",
     "lcm_compile_evidence",
     "lcm_evidence_pack",
-    "lcm_retrieve",
     "lcm_recent",
     "lcm_load_session",
     "lcm_describe",
@@ -48,6 +46,39 @@ def test_pyproject_declares_virtual_workspace_runtime_dependencies():
         "huggingface-hub",
         "regex",
     }
+
+
+
+def test_fastembed_dependency_keeps_native_hosts_and_excludes_android():
+    """PM resolves Android too, where fastembed's ONNX wheels are unavailable."""
+    from packaging.requirements import Requirement
+
+    document = tomllib.loads(
+        (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text()
+    )
+    requirement = next(
+        Requirement(spec)
+        for spec in document["project"]["dependencies"]
+        if Requirement(spec).name == "fastembed"
+    )
+    assert requirement.marker is not None
+    for platform in ("linux", "win32", "darwin"):
+        assert requirement.marker.evaluate({"sys_platform": platform})
+    assert not requirement.marker.evaluate({"sys_platform": "android"})
+
+
+def test_fastembed_floor_accepts_pillow13_compatible_patch_release():
+    from packaging.requirements import Requirement
+
+    document = tomllib.loads(
+        (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text()
+    )
+    req = next(Requirement(line) for line in document["project"]["dependencies"]
+               if Requirement(line).name == "fastembed")
+    assert "0.9.1" in req.specifier and "0.9.0" not in req.specifier
+    assert "0.10.0" not in req.specifier
+    assert req.marker.evaluate({"sys_platform": "linux"})
+    assert not req.marker.evaluate({"sys_platform": "android"})
 
 
 def _load_plugin_entrypoint_module(module_name: str):
@@ -445,7 +476,9 @@ def test_plugin_entrypoint_registers_lcm_context_engine():
     identity = engine.get_status()["runtime_identity"]
     repo_root = Path(__file__).resolve().parent.parent
     assert identity["plugin_name"] == "hermes-lcm"
-    assert identity["plugin_version"] == "1.0.0-rc.3"
+    import yaml
+    manifest = yaml.safe_load((Path(__file__).resolve().parent.parent / "plugin.yaml").read_text())
+    assert identity["plugin_version"] == manifest["version"]
     assert Path(identity["plugin_path"]) == repo_root
     assert identity["database_path_source"] in {"config.database_path", "hermes_home", "default_home"}
     assert identity["plugin_git_commit"]
@@ -601,8 +634,10 @@ def test_plugin_entrypoint_registers_bundled_skill_and_request_scoped_recall_pol
     assert len(registered_skills) == 1
     name, path, description = registered_skills[0]
     assert name == "hermes-lcm"
-    assert path == Path(module.__file__).resolve().parent / "skills" / "hermes-lcm"
-    assert (path / "SKILL.md").is_file()
+    assert path == Path(module.__file__).resolve().parent / "skills" / "hermes-lcm" / "SKILL.md"
+    # Hermes reads the registered path directly; directories break skill_view on
+    # both Windows and POSIX. Exercise the same file operation as the host.
+    assert path.is_file() and "name: hermes-lcm" in path.read_text(encoding="utf-8")
     assert "recall" in description.lower()
     assert len(hooks["pre_llm_call"]) == 1
     assert len(middleware["llm_request"]) == 1

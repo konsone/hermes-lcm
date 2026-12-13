@@ -227,10 +227,10 @@ def test_preflight_handoff_publication_is_atomic_with_prepare(
     real_ingest = engine._ingest_messages
     results = {}
 
-    def blocked_ingest(candidate_messages):
+    def blocked_ingest(candidate_messages, **kwargs):
         ingest_entered.set()
         assert release_ingest.wait(5)
-        return real_ingest(candidate_messages)
+        return real_ingest(candidate_messages, **kwargs)
 
     monkeypatch.setattr(engine, "_ingest_messages", blocked_ingest)
     preflight = threading.Thread(
@@ -282,10 +282,10 @@ def test_claim_execution_is_serialized_with_bound_session_end(
     real_invalidate = engine._invalidate_sanitation_operation
     results = {}
 
-    def blocked_ingest(candidate_messages):
+    def blocked_ingest(candidate_messages, **kwargs):
         ingest_entered.set()
         assert release_ingest.wait(5)
-        return real_ingest(candidate_messages)
+        return real_ingest(candidate_messages, **kwargs)
 
     def track_invalidation():
         real_invalidate()
@@ -2400,10 +2400,10 @@ def test_claimed_sanitation_stays_serialized_with_bound_session_end(
     real_invalidate = engine._invalidate_sanitation_operation
     results = {}
 
-    def blocked_ingest(candidate_messages):
+    def blocked_ingest(candidate_messages, **kwargs):
         ingest_entered.set()
         assert release_ingest.wait(10)
-        return real_ingest(candidate_messages)
+        return real_ingest(candidate_messages, **kwargs)
 
     def track_invalidation():
         real_invalidate()
