@@ -14,15 +14,24 @@
 #
 # `dependencies` are the runtime imports the plugin actually needs at
 # import time (numpy, tiktoken, pyyaml, fastembed, huggingface-hub, regex).
-# Declaring them here lets the PM workspace union them into the managed venv
-# on every generation, so plugin startup no longer depends on whatever
-# happens to be installed in the host environment.
+#
+# My-OS fork note: upstream declares them under [project], which makes Hermes
+# union them into the PM-managed venv. This deployment runs the docker image
+# whose launcher unsets PYTHONPATH and pins HERMES_SITE to the image venv, so
+# the PM venv never reaches the process and the declaration turns into a
+# permanent "dependencies are missing" warning on every start, even though the
+# packages resolve at runtime through the memory provider's lazy-packages path.
+# They are therefore declared as an opt-in extra instead: `pip install
+# .[runtime]` still reproduces upstream behaviour, while the image deployment
+# no longer reports a false negative.
 
 [project]
 name = "hermes-lcm"
 version = "0.0.0"
 requires-python = ">=3.11"
-dependencies = [
+
+[project.optional-dependencies]
+runtime = [
     "numpy>=1.26",
     "tiktoken>=0.7",
     "pyyaml>=6.0",
