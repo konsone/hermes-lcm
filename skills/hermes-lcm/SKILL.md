@@ -21,6 +21,7 @@ Reference map:
 - Architecture and data ownership: `references/architecture.md`
 - Diagnostics and safe operator workflow: `references/diagnostics.md`
 - Recall tools and routing: `references/recall-tools.md`
+- Recall latency, exact scan vs binary prescreen: `references/recall-performance.md`
 - `/new`, session continuity, and `/lcm rotate`: `references/session-lifecycle.md`
 - Canonical runtime recall policy: `references/recall-policy.md`
 
@@ -36,6 +37,10 @@ Working rules:
 - Keep default-off assertion, query-view, adaptive-retrieval, and destructive operator paths default-off unless the user explicitly asks to enable them.
 
 Diagnostic rules (learned from live incidents):
+
+- **A semantic arm that reports `coverage: none` or `timeout: true` on a large corpus is a budget/I-O problem, not a quality problem.** The exact path reads the whole float32 matrix (`4*dim*N` bytes, ~277 MB at 67k x 1024) inside a recall budget shared across every arm, so FTS and summaries stay healthy while the vector arm dies — usually on the first call after a restart, when the page cache is cold. Do not answer this by raising `LCM_RECALL_QUERY_TIMEOUT_S`; that is a delay budget, not a fix. Enable and backfill the built-in binary prescreen instead — recipe, multiplier sweep, and the measurement trap in `references/recall-performance.md`.
+- **Never judge a KNN change by id overlap on this corpus.** It contains exact duplicate vectors (same text re-embedded: cosine 1.0000, Hamming 0), and ordering among ties is arbitrary `argpartition` order, so an overlap metric reports large "regressions" for a change that costs a fraction of a percent. Compare score mass (returned top-k score sum vs brute-force truth) and per-item worst gap.
+- **`coverage: full_approx` + `degraded: true` is the honest label the prescreen puts on every recall** — the whole corpus is reached, but top-k is approximate. Results are not dropped; say so plainly instead of calling recall degraded, and flag it only where a downstream gate keys on coverage.
 
 - **`degraded_reason: "semantic vectors are unavailable (coverage=none)"` is NOT evidence the vectors are gone — but it is NOT automatically benign either. There are TWO causes and they look identical from the flag alone.** (a) Benign: the semantic arm scopes to the CURRENT session, which has no summary nodes until its first compaction (default threshold 35% of the context window), so a fresh, long session degrades to full-text by design. (b) Real: the backfill has not run, so the store genuinely lacks vectors for recent history — measured 2026-09-16, the last vector was 3 days old, coverage was ~10% of the store, and `remaining: 0` had not been reached since the one manual run. **Distinguish them by the GLOBAL row counts, never by the session-scoped flag:** compare `count(*)` of `lcm_chunk_meta` / `lcm_embedding_meta` against the eligible messages, and check `max(embedded_at)` — a date days in the past means (b), not (a). Also verify the provider end-to-end (a live POST to the configured endpoint) before blaming the store.
 - **Embeddings are NOT created automatically on ingest.** Coverage is populated by the manual `/lcm embed backfill --corpus both --apply`, so a store that is never backfilled keeps growing while its vector coverage stays frozen — silently. If semantic recall matters, put the backfill on a schedule; one manual run is a patch, not a fix. The flag to watch is `coverage` on a `lcm_grep(mode='semantic')` result: `coverage: "full"` + `degraded_to_fts: false` is the healthy state.
